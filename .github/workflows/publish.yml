@@ -1,0 +1,24 @@
+# Makes a release of what arrives on a branch "incoming/v<version>": the folder "new" with one setup file
+# and notes.md. The private repository of the source puts it there.
+name: Publish
+on:
+  push:
+    branches: ["incoming/v*"]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME#incoming/}"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-preview\.[0-9]+)?$ ]] || { echo "::error::$tag is no version"; exit 1; }
+          setup="new/NativeClaw_${tag#v}_x64-setup.exe"
+          [ -f "$setup" ] && [ -s new/notes.md ] || { echo "::error::The setup file or its notes are missing"; exit 1; }
+          if [[ "$tag" == *-* ]]; then kind=--prerelease; else kind=--latest; fi
+          gh release create "$tag" "$setup" --target main --title "NativeClaw ${tag#v}" --notes-file new/notes.md "$kind"
+          git push --quiet origin --delete "$GITHUB_REF_NAME"
